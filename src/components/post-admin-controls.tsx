@@ -24,11 +24,19 @@ export default function PostAdminControls({
     return null
   }
 
-  const email = user.primaryEmailAddress?.emailAddress?.toLowerCase()
   const allowedEmail =
     process.env.NEXT_PUBLIC_ALLOWED_ADMIN_EMAIL?.toLowerCase()
 
-  if (!email || !allowedEmail || email !== allowedEmail) {
+  if (!allowedEmail) {
+    return null
+  }
+
+  // サーバー側 checkAdmin の emailAddresses[0] 前提に合わせ、プライマリだけでなく全アドレスと照合する
+  const emails = user.emailAddresses.map((e) =>
+    e.emailAddress.toLowerCase(),
+  )
+
+  if (!emails.includes(allowedEmail)) {
     return null
   }
 
