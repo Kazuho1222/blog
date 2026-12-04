@@ -1,8 +1,6 @@
 import Image from 'next/image'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getPlaiceholder } from 'plaiceholder'
-import BlogDeleteButton from '@/src/components/blog-delete-button'
 import Container from '@/src/components/container'
 import ConvertBody from '@/src/components/convert-body'
 import Pagination from '@/src/components/pagination'
@@ -14,9 +12,8 @@ import {
   TwoColumnMain,
   TwoColumnSidebar,
 } from '@/src/components/two-column'
-import { Button } from '@/src/components/ui/button'
-import { getAdjacentPosts, getPostBySlug } from '@/src/lib/api'
-import { checkAdmin } from '@/src/lib/auth-check'
+import PostAdminControls from '@/src/components/post-admin-controls'
+import { getAdjacentPosts, getAllSlugs, getPostBySlug } from '@/src/lib/api'
 import { openGraphMetadata, twitterMetadata } from '@/src/lib/base-metadata'
 import { eyecatchLocal, siteMeta } from '@/src/lib/constants'
 import extractText from '@/src/lib/extract-text'
@@ -53,21 +50,12 @@ export default async function Post(props: {
   // getAdjacentPostsは { prev, next } を返すためそのまま分割代入
   const { prev: prevPost, next: nextPost } = adjacentPosts
 
-  const isAdmin = await checkAdmin()
-
   return (
     <Container large={false}>
       <article>
         <div className="flex items-center justify-between">
           <PostHeader title={title} subtitle="Blog Article" publish={publish} />
-          {isAdmin && (
-            <div className="flex justify-end space-x-4">
-              <Link href={`/edit-blog/${post.slug}`}>
-                <Button variant="secondary">Edit</Button>
-              </Link>
-              <BlogDeleteButton blogId={id} />
-            </div>
-          )}
+          <PostAdminControls blogId={id} slug={slug} />
         </div>
 
         <figure>
@@ -106,17 +94,16 @@ export default async function Post(props: {
   )
 }
 
-// export const dynamicParams = false
-// export async function generateStaticParams() {
-//   const allSlugs = await getAllSlugs()
+export async function generateStaticParams() {
+  const allSlugs = await getAllSlugs()
 
-//   if (!allSlugs || allSlugs.length === 0) {
-//     return []
-//   }
-//   return allSlugs.map(({ slug }: { slug: string }) => {
-//     return { slug: slug }
-//   })
-// }
+  if (!allSlugs || allSlugs.length === 0) {
+    return []
+  }
+  return allSlugs.map(({ slug }: { slug: string }) => {
+    return { slug: slug }
+  })
+}
 
 // メタデータ
 export async function generateMetadata(props: {
