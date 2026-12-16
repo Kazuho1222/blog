@@ -19,9 +19,14 @@ export default async function Home() {
     if (!post.eyecatch) {
       post.eyecatch = { ...eyecatchLocal }
     }
-    const imageBuffer = await getImageBuffer(post.eyecatch.url)
-    const { base64 } = await getPlaiceholder(imageBuffer)
-    post.eyecatch.blurDataURL = base64
+    try {
+      const imageBuffer = await getImageBuffer(post.eyecatch.url)
+      const { base64 } = await getPlaiceholder(imageBuffer)
+      post.eyecatch.blurDataURL = base64
+    } catch (error: unknown) {
+      console.error('Error processing eyecatch for post:', post.slug, error)
+      post.eyecatch.blurDataURL = '' // 画像処理に失敗した場合の代替値
+    }
   }
 
   return (
