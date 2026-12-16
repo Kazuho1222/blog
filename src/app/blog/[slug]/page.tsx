@@ -38,14 +38,18 @@ export default async function Post(props: {
   const { id, title, publishDate: publish, _content, categories } = post
   const eyecatch = post.eyecatch ?? eyecatchLocal
 
-  // 画像処理も1回にまとめる
-  const imageBuffer = await getImageBuffer(eyecatch.url)
-  const { base64 } = await getPlaiceholder(imageBuffer)
-
   if (!post.eyecatch) {
     post.eyecatch = { ...eyecatchLocal }
   }
-  post.eyecatch.blurDataURL = base64
+  // 画像処理も1回にまとめる
+  try {
+    const imageBuffer = await getImageBuffer(eyecatch.url)
+    const { base64 } = await getPlaiceholder(imageBuffer)
+    post.eyecatch.blurDataURL = base64
+  } catch (error: unknown) {
+    console.error('Error processing eyecatch for post:', slug, error)
+    post.eyecatch.blurDataURL = '' // 画像処理に失敗した場合の代替値
+  }
 
   // getAdjacentPostsは { prev, next } を返すためそのまま分割代入
   const { prev: prevPost, next: nextPost } = adjacentPosts
