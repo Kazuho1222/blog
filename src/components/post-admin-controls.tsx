@@ -32,9 +32,7 @@ export default function PostAdminControls({
   }
 
   // サーバー側 checkAdmin の emailAddresses[0] 前提に合わせ、プライマリだけでなく全アドレスと照合する
-  const emails = user.emailAddresses.map((e) =>
-    e.emailAddress.toLowerCase(),
-  )
+  const emails = user.emailAddresses.map((e) => e.emailAddress.toLowerCase())
 
   if (!emails.includes(allowedEmail)) {
     return null

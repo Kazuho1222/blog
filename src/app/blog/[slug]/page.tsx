@@ -4,6 +4,7 @@ import { getPlaiceholder } from 'plaiceholder'
 import Container from '@/src/components/container'
 import ConvertBody from '@/src/components/convert-body'
 import Pagination from '@/src/components/pagination'
+import PostAdminControls from '@/src/components/post-admin-controls'
 import PostBody from '@/src/components/post-body'
 import PostCategories from '@/src/components/post-categories'
 import PostHeader from '@/src/components/post-header'
@@ -12,7 +13,6 @@ import {
   TwoColumnMain,
   TwoColumnSidebar,
 } from '@/src/components/two-column'
-import PostAdminControls from '@/src/components/post-admin-controls'
 import { getAdjacentPosts, getAllSlugs, getPostBySlug } from '@/src/lib/api'
 import { openGraphMetadata, twitterMetadata } from '@/src/lib/base-metadata'
 import { eyecatchLocal, siteMeta } from '@/src/lib/constants'
