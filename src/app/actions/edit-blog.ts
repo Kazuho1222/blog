@@ -6,8 +6,7 @@ import type { FormDataType } from '@/src/types/form'
 import type { PostType } from '../../types/post'
 
 type EditBlogResponse =
-  | { success: true; id: string }
-  | { success: false; error: string }
+  { success: true; id: string } | { success: false; error: string }
 
 export const editBlogAction = async (
   post: PostType,
