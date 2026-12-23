@@ -1,6 +1,6 @@
 'use server'
 
-import ogs from 'open-graph-scraper'
+import { type DefaultTreeAdapterTypes, parse } from 'parse5'
 import type { LinkMetadata } from '@/src/types/link-metadata'
 
 const YOUTUBE_API_ENDPOINT = 'https://www.googleapis.com/youtube/v3/videos'
@@ -74,36 +74,114 @@ export async function getLinkMetadata(url: string): Promise<LinkMetadata> {
 
   // 2. YouTube以外、またはAPIが失敗した場合は従来のスクレイピング
   try {
-    const { result, error } = await ogs({
-      url,
-      fetchOptions: {
-        headers: {
-          'user-agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        },
+    const res = await fetch(url, {
+      headers: {
+        'user-agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       },
     })
 
-    if (error) {
-      console.error('OGP fetch error for URL:', url, error)
+    if (!res.ok) {
+      console.error('OGP fetch error for URL:', url, res.status)
       return { url }
     }
 
-    // 画像URLの解決（OGPの画像があればそれを優先）
-    const image =
-      result.ogImage && result.ogImage.length > 0
-        ? result.ogImage[0].url
-        : undefined
+    const html = await res.text()
+    const baseUrl = res.url || url
+    const meta = extractOgMeta(html)
 
     return {
       url,
-      title: result.ogTitle || result.twitterTitle || url,
-      description: result.ogDescription || result.twitterDescription || '',
-      image,
-      favicon: result.favicon,
+      title: meta.ogTitle || meta.twitterTitle || url,
+      description: meta.ogDescription || meta.twitterDescription || '',
+      image: meta.ogImage ? resolveUrl(meta.ogImage, baseUrl) : undefined,
+      favicon: meta.favicon ? resolveUrl(meta.favicon, baseUrl) : undefined,
     }
   } catch (error) {
     console.error('Failed to fetch link metadata for URL:', url, error)
     return { url }
   }
+}
+
+interface OgMeta {
+  ogTitle?: string
+  ogDescription?: string
+  ogImage?: string
+  twitterTitle?: string
+  twitterDescription?: string
+  favicon?: string
+}
+
+function resolveUrl(value: string, baseUrl: string): string {
+  try {
+    return new URL(value, baseUrl).href
+  } catch {
+    return value
+  }
+}
+
+function getAttr(
+  node: DefaultTreeAdapterTypes.Element,
+  name: string,
+): string | undefined {
+  return node.attrs.find((attr) => attr.name === name)?.value
+}
+
+/**
+ * HTMLのhead内からOGP/Twitterメタタグとfaviconを抽出する
+ */
+function extractOgMeta(html: string): OgMeta {
+  const document = parse(html)
+  const meta: OgMeta = {}
+
+  const visit = (node: DefaultTreeAdapterTypes.ChildNode): void => {
+    if (!('tagName' in node)) return
+
+    if (node.tagName === 'meta') {
+      const key = getAttr(node, 'property') || getAttr(node, 'name')
+      const content = getAttr(node, 'content')
+      if (key && content) {
+        switch (key) {
+          case 'og:title':
+            meta.ogTitle ??= content
+            break
+          case 'og:description':
+            meta.ogDescription ??= content
+            break
+          case 'og:image':
+            meta.ogImage ??= content
+            break
+          case 'twitter:title':
+            meta.twitterTitle ??= content
+            break
+          case 'twitter:description':
+            meta.twitterDescription ??= content
+            break
+        }
+      }
+    } else if (node.tagName === 'link') {
+      const rel = getAttr(node, 'rel')?.toLowerCase()
+      const href = getAttr(node, 'href')
+      if (
+        href &&
+        rel &&
+        (rel === 'icon' ||
+          rel === 'shortcut icon' ||
+          rel === 'apple-touch-icon')
+      ) {
+        meta.favicon ??= href
+      }
+    }
+
+    // head配下のみ走査すれば十分だが、head外に置かれたmetaにも備えて全体を辿る
+    for (const child of node.childNodes) {
+      visit(child)
+    }
+  }
+
+  for (const child of document.childNodes) {
+    visit(child)
+  }
+
+  return meta
 }
