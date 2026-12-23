@@ -4,8 +4,7 @@ import { uploadImageToMicroCMS } from '@/src/lib/api/microcms'
 import { checkAdmin } from '@/src/lib/auth-check'
 
 export type UploadImageActionResult =
-  | { success: true; url: string }
-  | { success: false; error: string }
+  { success: true; url: string } | { success: false; error: string }
 
 export async function uploadImageAction(
   file: File,

@@ -22,8 +22,7 @@ type CreateBlogRequest = {
 }
 
 export type CreateBlogActionResult =
-  | { success: true; id: string }
-  | { success: false; error: string }
+  { success: true; id: string } | { success: false; error: string }
 
 export async function createBlogAction(
   formData: CreateBlogFormData,
