@@ -1,14 +1,25 @@
-import ogs from 'open-graph-scraper'
-import type { ErrorResult, SuccessResult } from 'open-graph-scraper/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getLinkMetadata } from '@/src/app/actions/get-link-metadata'
 
-// open-graph-scraper をモック化
-vi.mock('open-graph-scraper', () => {
+function htmlResponse(html: string, url = 'https://example.com/'): Response {
   return {
-    default: vi.fn(),
-  }
-})
+    ok: true,
+    status: 200,
+    url,
+    text: async () => html,
+  } as Response
+}
+
+const OG_HTML = `<!doctype html>
+<html>
+  <head>
+    <meta property="og:title" content="テストページ" />
+    <meta property="og:description" content="これはテストページです" />
+    <meta property="og:image" content="https://example.com/image.jpg" />
+    <link rel="icon" href="https://example.com/favicon.ico" />
+  </head>
+  <body></body>
+</html>`
 
 describe('getLinkMetadata サーバーアクション', () => {
   const originalEnv = process.env
@@ -24,19 +35,9 @@ describe('getLinkMetadata サーバーアクション', () => {
     vi.restoreAllMocks()
   })
 
-  describe('一般的なURL (ogs)', () => {
+  describe('一般的なURL (OGPスクレイピング)', () => {
     it('有効なURLに対してメタデータを取得できること', async () => {
-      const mockMetadata = {
-        ogTitle: 'テストページ',
-        ogDescription: 'これはテストページです',
-        ogImage: [{ url: 'https://example.com/image.jpg' }],
-        favicon: 'https://example.com/favicon.ico',
-      }
-
-      vi.mocked(ogs).mockResolvedValue({
-        result: mockMetadata,
-        error: false,
-      } as SuccessResult)
+      vi.mocked(global.fetch).mockResolvedValue(htmlResponse(OG_HTML))
 
       const url = 'https://example.com'
       const result = await getLinkMetadata(url)
@@ -51,15 +52,15 @@ describe('getLinkMetadata サーバーアクション', () => {
     })
 
     it('ogTitleがない場合はTwitterのタイトルを使用すること', async () => {
-      const mockMetadata = {
-        twitterTitle: 'Twitterページ',
-        ogDescription: 'これはテストページです',
-      }
-
-      vi.mocked(ogs).mockResolvedValue({
-        result: mockMetadata,
-        error: false,
-      } as SuccessResult)
+      const html = `<!doctype html>
+<html>
+  <head>
+    <meta name="twitter:title" content="Twitterページ" />
+    <meta property="og:description" content="これはテストページです" />
+  </head>
+  <body></body>
+</html>`
+      vi.mocked(global.fetch).mockResolvedValue(htmlResponse(html))
 
       const url = 'https://example.com'
       const result = await getLinkMetadata(url)
@@ -67,11 +68,31 @@ describe('getLinkMetadata サーバーアクション', () => {
       expect(result?.title).toBe('Twitterページ')
     })
 
-    it('ogsが失敗した場合は適切にエラーハンドリングされること', async () => {
-      vi.mocked(ogs).mockResolvedValue({
-        result: {},
-        error: true,
-      } as unknown as ErrorResult)
+    it('相対URLのog:imageとfaviconを絶対URLに解決すること', async () => {
+      const html = `<!doctype html>
+<html>
+  <head>
+    <meta property="og:title" content="テストページ" />
+    <meta property="og:image" content="/image.jpg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+  </head>
+  <body></body>
+</html>`
+      vi.mocked(global.fetch).mockResolvedValue(htmlResponse(html))
+
+      const result = await getLinkMetadata('https://example.com/page')
+
+      expect(result.image).toBe('https://example.com/image.jpg')
+      expect(result.favicon).toBe('https://example.com/favicon.ico')
+    })
+
+    it('取得が失敗した場合は適切にエラーハンドリングされること', async () => {
+      vi.mocked(global.fetch).mockResolvedValue({
+        ok: false,
+        status: 500,
+        url: 'https://example.com/',
+        text: async () => '',
+      } as Response)
 
       const url = 'https://example.com'
       const result = await getLinkMetadata(url)
@@ -82,6 +103,13 @@ describe('getLinkMetadata サーバーアクション', () => {
 
   describe('YouTube URL', () => {
     const youtubeUrl = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+    const ogHtml = `<!doctype html>
+<html>
+  <head>
+    <meta property="og:title" content="YouTube OGS Title" />
+  </head>
+  <body></body>
+</html>`
 
     it('APIキーがある場合はYouTube APIからメタデータを取得すること', async () => {
       process.env.YOUTUBE_API_KEY = 'test-api-key'
@@ -122,47 +150,47 @@ describe('getLinkMetadata サーバーアクション', () => {
       expect(global.fetch).toHaveBeenCalledTimes(urls.length)
     })
 
-    it('YouTube APIキーがない場合はogsにフォールバックすること', async () => {
+    it('YouTube APIキーがない場合はスクレイピングにフォールバックすること', async () => {
       delete process.env.YOUTUBE_API_KEY
 
-      vi.mocked(ogs).mockResolvedValue({
-        result: { ogTitle: 'YouTube OGS Title' },
-        error: false,
-      } as SuccessResult)
+      vi.mocked(global.fetch).mockResolvedValue(
+        htmlResponse(ogHtml, youtubeUrl),
+      )
 
       const result = await getLinkMetadata(youtubeUrl)
 
-      expect(global.fetch).not.toHaveBeenCalled()
+      expect(global.fetch).toHaveBeenCalledTimes(1)
+      expect(global.fetch).toHaveBeenCalledWith(youtubeUrl, expect.anything())
       expect(result.title).toBe('YouTube OGS Title')
     })
 
-    it('YouTube APIがアイテムを返さない場合はogsにフォールバックすること', async () => {
+    it('YouTube APIがアイテムを返さない場合はスクレイピングにフォールバックすること', async () => {
       process.env.YOUTUBE_API_KEY = 'test-api-key'
 
-      vi.mocked(global.fetch).mockResolvedValue({
-        ok: true,
-        json: async () => ({ items: [] }),
-      } as Response)
-
-      vi.mocked(ogs).mockResolvedValue({
-        result: { ogTitle: 'YouTube OGS Title' },
-        error: false,
-      } as SuccessResult)
+      vi.mocked(global.fetch).mockImplementation(async (input) => {
+        if (String(input).includes('googleapis.com')) {
+          return {
+            ok: true,
+            json: async () => ({ items: [] }),
+          } as Response
+        }
+        return htmlResponse(ogHtml, youtubeUrl)
+      })
 
       const result = await getLinkMetadata(youtubeUrl)
 
       expect(result.title).toBe('YouTube OGS Title')
     })
 
-    it('YouTube APIの取得に失敗した場合はogsにフォールバックすること', async () => {
+    it('YouTube APIの取得に失敗した場合はスクレイピングにフォールバックすること', async () => {
       process.env.YOUTUBE_API_KEY = 'test-api-key'
 
-      vi.mocked(global.fetch).mockRejectedValue(new Error('API Error'))
-
-      vi.mocked(ogs).mockResolvedValue({
-        result: { ogTitle: 'YouTube OGS Title' },
-        error: false,
-      } as SuccessResult)
+      vi.mocked(global.fetch).mockImplementation(async (input) => {
+        if (String(input).includes('googleapis.com')) {
+          throw new Error('API Error')
+        }
+        return htmlResponse(ogHtml, youtubeUrl)
+      })
 
       const result = await getLinkMetadata(youtubeUrl)
 
