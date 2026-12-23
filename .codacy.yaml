@@ -1,0 +1,22 @@
+---
+# Codacy configuration
+#
+# Opengrep (Semgrep) flags src/app/actions/get-link-metadata.ts with two
+# HIGH / Security / XSS taint findings: fetched external HTML is passed to
+# parse5's parse() (via extractOgMeta). This is a false positive:
+#   - parse() is a server-side HTML parser; it does not execute scripts
+#     and the result is never inserted into a DOM.
+#   - Only og:/twitter: meta strings are extracted, and they are rendered
+#     as React text nodes (auto-escaped). There is no
+#     dangerouslySetInnerHTML on this path.
+#   - Parsing untrusted HTML is the entire purpose of this file, so the
+#     finding cannot be fixed by sanitizing the input.
+#
+# Scope is kept minimal: only the Opengrep engine skips this one file.
+# Every other Codacy tool still analyzes it, and Opengrep still analyzes
+# the rest of the repository. Trade-off: a genuine future Opengrep
+# finding in this file would also be suppressed.
+engines:
+  opengrep:
+    exclude_paths:
+      - "src/app/actions/get-link-metadata.ts"
