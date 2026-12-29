@@ -32,12 +32,18 @@ jobs:
         run: npm run build
 
       - name: Start application
-        run: npm start &
+        run: |
+          nohup npm start > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -s -o /dev/null http://localhost:3000; then
+              break
+            fi
+            sleep 2
+          done
+          curl -s -I http://localhost:3000 || true
+          cat server.log
         env:
           PORT: 3000
-
-      - name: Wait for application to start
-        run: sleep 30
 
       - name: Run Lighthouse CI
         uses: treosh/lighthouse-ci-action@v13
@@ -48,6 +54,10 @@ jobs:
             http://localhost:3000/about
           uploadArtifacts: true
           temporaryPublicStorage: true
+
+      - name: Show server log
+        if: always()
+        run: cat server.log || true
 
       - name: Comment PR with results
         if: github.event_name == 'pull_request'
