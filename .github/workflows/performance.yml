@@ -12,9 +12,8 @@ jobs:
     env:
       MICROCMS_SERVICE_DOMAIN: ${{ secrets.MICROCMS_SERVICE_DOMAIN }}
       MICROCMS_API_KEY: ${{ secrets.MICROCMS_API_KEY }}
-      # ClerkProvider は publishable key がないと実行時に500になるため、
-      # 計測用にダミーキーを渡す（認証機能自体は計測対象外）
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
+      # ClerkProvider は publishable key がないと実行時に500になるため実キーを渡す
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: sk_test_dummy
     steps:
       - uses: actions/checkout@v7
@@ -91,9 +90,8 @@ jobs:
     env:
       MICROCMS_SERVICE_DOMAIN: ${{ secrets.MICROCMS_SERVICE_DOMAIN }}
       MICROCMS_API_KEY: ${{ secrets.MICROCMS_API_KEY }}
-      # ClerkProvider は publishable key がないと実行時に500になるため、
-      # 計測用にダミーキーを渡す（認証機能自体は計測対象外）
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
+      # ClerkProvider は publishable key がないと実行時に500になるため実キーを渡す
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: sk_test_dummy
     steps:
       - uses: actions/checkout@v7
